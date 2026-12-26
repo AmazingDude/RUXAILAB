@@ -168,7 +168,7 @@
                   title: 'Observations',
                   key: 'taskObservations',
                   sortable: false,
-                  width: '150px',
+                  minWidth: '240px',
                 },
               ]"
               :items="
@@ -218,21 +218,41 @@
                 <div v-else class="text-grey-500 text-body-2">-</div>
               </template>
 
-              <template #item.taskObservations="{ item }">
+              <template #item.taskObservations="{ item, index }">
                 <div
-                  v-if="item.completed && item.taskObservations"
-                  class="final-answer"
+                  v-if="item.completed && getObservationText(item)"
+                  class="observation-cell"
                 >
-                  <v-chip
-                    color="accent"
-                    variant="tonal"
-                    size="small"
-                    class="font-weight-bold"
+                  <div
+                    :class="[
+                      'observation-text',
+                      {
+                        'observation-text--clamped':
+                          isLongObservation(getObservationText(item)) &&
+                          !isObservationExpanded(
+                            getObservationKey(item, index),
+                          ),
+                      },
+                    ]"
                   >
-                    {{ item.taskObservations }}
-                  </v-chip>
+                    {{ getObservationText(item) }}
+                  </div>
+                  <v-btn
+                    v-if="isLongObservation(getObservationText(item))"
+                    variant="text"
+                    size="x-small"
+                    color="primary"
+                    class="px-0 mt-1 observation-toggle"
+                    @click="toggleObservation(getObservationKey(item, index))"
+                  >
+                    {{
+                      isObservationExpanded(getObservationKey(item, index))
+                        ? $t('Dashboard.showLess')
+                        : $t('Dashboard.showMore')
+                    }}
+                  </v-btn>
                 </div>
-                <div v-else class="text-grey-500 text-body-5">-</div>
+                <div v-else class="text-grey-500 text-body-2">-</div>
               </template>
             </v-data-table>
           </div>
@@ -257,7 +277,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useDateLocale } from '@/shared/composables/useDateLocale'
 
 const { intlLocale } = useDateLocale()
@@ -421,7 +441,35 @@ const formatDuration = (duration) => {
   return `${minutes}m ${seconds}s`
 }
 
+const LONG_OBSERVATION_THRESHOLD = 120
+const expandedObservations = ref(new Set())
 
+const getObservationText = (item) => String(item?.taskObservations || '').trim()
+
+const getObservationKey = (item, index) =>
+  item?.taskId ?? item?.taskName ?? index
+
+const isLongObservation = (text) =>
+  text.length > LONG_OBSERVATION_THRESHOLD || text.split('\n').length > 2
+
+const isObservationExpanded = (key) => expandedObservations.value.has(key)
+
+const toggleObservation = (key) => {
+  const next = new Set(expandedObservations.value)
+  if (next.has(key)) {
+    next.delete(key)
+  } else {
+    next.add(key)
+  }
+  expandedObservations.value = next
+}
+
+watch(
+  () => [props.modelValue, props.userSession],
+  () => {
+    expandedObservations.value = new Set()
+  },
+)
 </script>
 
 <style scoped>
@@ -470,6 +518,33 @@ const formatDuration = (duration) => {
 .final-answer {
   display: flex;
   align-items: center;
+}
+
+.observation-cell {
+  max-width: 360px;
+  padding: 6px 0;
+}
+
+.observation-text {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #374151;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.observation-text--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.observation-toggle {
+  text-transform: none;
+  min-width: 0;
+  height: auto;
 }
 
 /* Data table customization */

@@ -566,7 +566,9 @@
                     </template>
 
                     <template #item.observationPreview="{ item }">
-                      <div class="d-flex flex-column gap-1">
+                      <div
+                        class="d-flex flex-column gap-1 observation-preview-cell"
+                      >
                         <v-chip
                           v-if="item.hasObservations"
                           size="x-small"
@@ -576,9 +578,36 @@
                         >
                           Observations added
                         </v-chip>
-                        <span class="table-preview text-grey-900">
+                        <span
+                          :class="[
+                            'table-preview',
+                            'text-grey-900',
+                            {
+                              'table-preview--expanded': isObservationExpanded(
+                                item.taskIndex,
+                              ),
+                            },
+                          ]"
+                        >
                           {{ item.observationPreview }}
                         </span>
+                        <v-btn
+                          v-if="
+                            item.hasObservations &&
+                            isLongObservation(item.observationPreview)
+                          "
+                          variant="text"
+                          size="x-small"
+                          color="primary"
+                          class="align-self-start px-0 observation-toggle-btn"
+                          @click="toggleObservation(item.taskIndex)"
+                        >
+                          {{
+                            isObservationExpanded(item.taskIndex)
+                              ? $t('Dashboard.showLess')
+                              : $t('Dashboard.showMore')
+                          }}
+                        </v-btn>
                       </div>
                     </template>
 
@@ -898,6 +927,30 @@ const getTaskObservationPreview = (taskAnswer) => {
   const observation = String(taskAnswer?.taskObservations || '').trim()
   return observation || '-'
 }
+
+const LONG_OBSERVATION_THRESHOLD = 120
+const expandedObservations = ref(new Set())
+
+const isLongObservation = (text) =>
+  typeof text === 'string' &&
+  (text.length > LONG_OBSERVATION_THRESHOLD || text.split('\n').length > 2)
+
+const isObservationExpanded = (taskIndex) =>
+  expandedObservations.value.has(taskIndex)
+
+const toggleObservation = (taskIndex) => {
+  const next = new Set(expandedObservations.value)
+  if (next.has(taskIndex)) {
+    next.delete(taskIndex)
+  } else {
+    next.add(taskIndex)
+  }
+  expandedObservations.value = next
+}
+
+watch(dialogItem, () => {
+  expandedObservations.value = new Set()
+})
 
 const getTaskRecordings = (taskAnswer, taskDefinition) => {
   const recordings = [
@@ -1447,6 +1500,25 @@ watch(
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  word-break: break-word;
+}
+
+.table-preview--expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+
+.observation-preview-cell {
+  max-width: 360px;
+}
+
+.observation-toggle-btn {
+  text-transform: none;
+  min-width: 0;
+  height: auto;
 }
 
 .recording-chip-wrap {
